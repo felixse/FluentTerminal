@@ -184,7 +184,7 @@ window.createTerminal = (options, theme, keyBindings) => {
 
   setPadding(options.padding);
 
-  let resizeTimeout: NodeJS.Timeout;
+  let resizeTimeout: any;
   window.onresize = function () {
     clearTimeout(resizeTimeout);
     resizeTimeout = setTimeout(() => fitAddon.fit(), 500);
