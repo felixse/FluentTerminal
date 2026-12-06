@@ -184,10 +184,18 @@ window.createTerminal = (options, theme, keyBindings) => {
 
   setPadding(options.padding);
 
-  let resizeTimeout: NodeJS.Timeout;
+  let resizeTimeout: any;
   window.onresize = function () {
     clearTimeout(resizeTimeout);
     resizeTimeout = setTimeout(() => fitAddon.fit(), 500);
+  }
+
+  window.onmousedown = () => {
+    // Pane focus: XAML pointer events do not bubble across the WebView, so the
+    // shell side learns about pane clicks through the bridge. The terminal
+    // reads/writes are only enabled for the focused pane anyway, and programmatic
+    // focusing (FocusTerminal) never raises mousedown, so no feedback loop.
+    window.terminalBridge.notifyPaneFocused();
   }
 
   window.onmouseup = (e) => {
