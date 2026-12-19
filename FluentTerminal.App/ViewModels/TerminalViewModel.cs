@@ -1237,11 +1237,26 @@ namespace FluentTerminal.App.ViewModels
 
             contextMenu.Items.Add(new SeparatorMenuItemViewModel());
 
+            AddSplitCommands(contextMenu, commandKeyBindings);
+
+            contextMenu.Items.Add(new SeparatorMenuItemViewModel());
+
             var close = new MenuItemViewModel(I18N.Translate("Close"), CloseCommand, icon: Mdl2Icon.Cancel());
             AddKeyBindings(close, Command.CloseTab, commandKeyBindings);
             contextMenu.Items.Add(close);
 
             return contextMenu;
+        }
+
+        private void AddSplitCommands(MenuViewModel contextMenu, IDictionary<string, ICollection<KeyBinding>> commandKeyBindings)
+        {
+            var splitVertical = new MenuItemViewModel(I18N.TranslateWithFallback("Command.SplitPaneVertical", "Split vertically"), SplitVerticalCommand);
+            AddKeyBindings(splitVertical, Command.SplitPaneVertical, commandKeyBindings);
+            contextMenu.Items.Add(splitVertical);
+
+            var splitHorizontal = new MenuItemViewModel(I18N.TranslateWithFallback("Command.SplitPaneHorizontal", "Split horizontally"), SplitHorizontalCommand);
+            AddKeyBindings(splitHorizontal, Command.SplitPaneHorizontal, commandKeyBindings);
+            contextMenu.Items.Add(splitHorizontal);
         }
 
         private MenuViewModel BuildTabContextMenu()
@@ -1277,13 +1292,7 @@ namespace FluentTerminal.App.ViewModels
 
             contextMenu.Items.Add(new SeparatorMenuItemViewModel());
 
-            var splitVertical = new MenuItemViewModel(I18N.TranslateWithFallback("Command.SplitPaneVertical", "Split vertically"), SplitVerticalCommand);
-            AddKeyBindings(splitVertical, Command.SplitPaneVertical, commandKeyBindings);
-            contextMenu.Items.Add(splitVertical);
-
-            var splitHorizontal = new MenuItemViewModel(I18N.TranslateWithFallback("Command.SplitPaneHorizontal", "Split horizontally"), SplitHorizontalCommand);
-            AddKeyBindings(splitHorizontal, Command.SplitPaneHorizontal, commandKeyBindings);
-            contextMenu.Items.Add(splitHorizontal);
+            AddSplitCommands(contextMenu, commandKeyBindings);
 
             var closePane = new MenuItemViewModel(I18N.TranslateWithFallback("Command.ClosePane", "Close pane"), ClosePaneCommand);
             AddKeyBindings(closePane, Command.ClosePane, commandKeyBindings);
