@@ -2,7 +2,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
-using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows.Input;
 using FluentTerminal.App.Services;
@@ -509,21 +508,25 @@ namespace FluentTerminal.SystemTray
 
         private static string GetMoshPath()
         {
-            var directory = new FileInfo(Assembly.GetExecutingAssembly().Location).Directory;
-
-            while (directory != null)
+            var path = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
+            foreach (var entry in path.Split(Path.PathSeparator))
             {
-                string path = Path.Combine(directory.FullName, "mosh.exe");
-
-                if (File.Exists(path))
+                var directory = Environment.ExpandEnvironmentVariables(entry.Trim().Trim('"'));
+                // Never fall back to the current directory or the packaged launcher.
+                if (directory.Length == 0 || directory.IndexOfAny(Path.GetInvalidPathChars()) >= 0 ||
+                    Path.GetPathRoot(directory).Length < 3)
                 {
-                    return path;
+                    continue;
                 }
 
-                directory = directory.Parent;
+                var candidate = Path.Combine(directory, "mosh.exe");
+                if (File.Exists(candidate))
+                {
+                    return candidate;
+                }
             }
 
-            return null;
+            throw new FileNotFoundException("Mosh was not found on PATH. Add the folder containing mosh.exe to PATH and restart Fluent Terminal, including the tray app.");
         }
 
         #endregion Mosh/SSH locator

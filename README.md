@@ -24,7 +24,7 @@ A Terminal Emulator based on UWP and web technologies.
 ## Features
 
 - Terminal for PowerShell, CMD, WSL or custom shells
-- Built-in support for SSH and [Mosh](https://mosh.org/) connections
+- SSH and [Mosh](MOSH_README.md) connections (Mosh requires mosh.exe on PATH)
 - Supports tabs and multiple windows
 - Theming and appearance configuration
 - Import/Export themes

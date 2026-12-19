@@ -103,6 +103,15 @@ namespace FluentTerminal.SystemTray.Services
 
         public CreateTerminalResponse CreateTerminal(CreateTerminalRequest request)
         {
+            try
+            {
+                request.Profile.Location = Utilities.ResolveLocation(request.Profile.Location);
+            }
+            catch (FileNotFoundException e)
+            {
+                return new CreateTerminalResponse { Error = e.Message };
+            }
+
             if (_terminals.ContainsKey(request.Id))
             {
                 // App terminated without cleaning up, removing orphaned sessions
@@ -112,8 +121,6 @@ namespace FluentTerminal.SystemTray.Services
                 }
                 _terminals.Clear();
             }
-
-            request.Profile.Location = Utilities.ResolveLocation(request.Profile.Location);
 
             ITerminalSession terminal = null;
             try
