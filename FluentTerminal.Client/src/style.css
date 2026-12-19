@@ -20,6 +20,8 @@ html, body {
     -ms-touch-action: pan-y;
 }
 
+/* xterm 6 sets an inline background on every theme change. Keep UWP acrylic visible. */
+.xterm .xterm-scrollable-element,
 .xterm .xterm-viewport {
     background-color: transparent !important;
 }
