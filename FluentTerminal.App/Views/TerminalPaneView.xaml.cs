@@ -20,7 +20,7 @@ namespace FluentTerminal.App.Views
     // on every split, close and tab switch; each re-parenting replants the
     // WebView's HWND, re-asserts focus, and can start a focus war between
     // islands (~40Hz focus-in/focus-out floods, keystrokes garbled across
-    // panes). Here every pane keeps its Border (holding the converter-cached
+    // panes). Here every pane keeps its Grid (holding the converter-cached
     // TerminalView) for its whole lifetime, and every split keeps its
     // separator + drag grip: splits, closes and tab switches only move, size
     // and collapse things — the visual tree is never rebuilt.
@@ -34,9 +34,19 @@ namespace FluentTerminal.App.Views
 
         private TerminalViewModelToViewConverter _viewConverter;
 
-        // Pane -> its one-and-only Border wrapping the cached TerminalView.
-        private readonly Dictionary<TerminalViewModel, Border> _paneBorders =
-            new Dictionary<TerminalViewModel, Border>();
+        private sealed class PaneHost
+        {
+            public Grid Container { get; } = new Grid();
+            public Border FocusFrame { get; } = new Border
+            {
+                BorderThickness = new Thickness(1),
+                BorderBrush = Application.Current.Resources["SystemControlHighlightAccentBrush"] as SolidColorBrush,
+                IsHitTestVisible = false
+            };
+        }
+
+        private readonly Dictionary<TerminalViewModel, PaneHost> _paneHosts =
+            new Dictionary<TerminalViewModel, PaneHost>();
 
         // Split node -> its separator line and transparent drag grip, reused
         // for as long as the node exists in the tree.
@@ -109,9 +119,9 @@ namespace FluentTerminal.App.Views
             {
                 return;
             }
-            foreach (var pair in _paneBorders)
+            foreach (var pair in _paneHosts)
             {
-                UpdateLeafBorder(tab, pair.Key, pair.Value);
+                UpdateFocusFrame(tab, pair.Key, pair.Value);
             }
         }
 
@@ -127,7 +137,7 @@ namespace FluentTerminal.App.Views
             }
         }
 
-        // Re-applies the whole geometry from the VM tree. Creating a Border for
+        // Re-applies the whole geometry from the VM tree. Creating a Grid for
         // a brand-new pane is the only time anything enters the visual tree
         // during a split; everything else is position/size/visibility only.
         private void ApplyLayout()
@@ -135,9 +145,9 @@ namespace FluentTerminal.App.Views
             var tab = Tab;
             if (tab == null)
             {
-                foreach (var pair in _paneBorders)
+                foreach (var pair in _paneHosts)
                 {
-                    pair.Value.Visibility = Visibility.Collapsed;
+                    pair.Value.Container.Visibility = Visibility.Collapsed;
                 }
                 return;
             }
@@ -159,7 +169,7 @@ namespace FluentTerminal.App.Views
                 // if the root session died).
                 var only = root.GetAllPanes().FirstOrDefault() ?? root;
                 livePanes.Add(only);
-                PlaceLeaf(EnsurePaneBorder(tab, only), new Rect(0, 0, width, height));
+                PlaceLeaf(EnsurePaneHost(tab, only), new Rect(0, 0, width, height));
             }
             else
             {
@@ -179,7 +189,7 @@ namespace FluentTerminal.App.Views
                     return;
                 }
                 livePanes.Add(pane);
-                PlaceLeaf(EnsurePaneBorder(tab, pane), rect);
+                PlaceLeaf(EnsurePaneHost(tab, pane), rect);
                 return;
             }
 
@@ -243,32 +253,31 @@ namespace FluentTerminal.App.Views
             element.Visibility = Visibility.Visible;
         }
 
-        private Border EnsurePaneBorder(TerminalViewModel tab, TerminalViewModel pane)
+        private Grid EnsurePaneHost(TerminalViewModel tab, TerminalViewModel pane)
         {
-            if (_paneBorders.TryGetValue(pane, out var border))
+            if (_paneHosts.TryGetValue(pane, out var existing))
             {
-                return border;
+                return existing.Container;
             }
 
+            var host = new PaneHost();
             var view = ViewConverter.Convert(pane, null, null, null) as UIElement;
-            border = new Border
-            {
-                BorderThickness = new Thickness(0),
-                Child = view
-            };
-            UpdateLeafBorder(tab, pane, border);
-            Canvas.SetZIndex(border, 10);
-            PaneRoot.Children.Add(border);
-            _paneBorders[pane] = border;
+            // Stack the frame over the view so focus never changes the terminal's layout.
+            host.Container.Children.Add(view);
+            host.Container.Children.Add(host.FocusFrame);
+            UpdateFocusFrame(tab, pane, host);
+            Canvas.SetZIndex(host.Container, 10);
+            PaneRoot.Children.Add(host.Container);
+            _paneHosts[pane] = host;
 
             // UWP has no routed GotFocus for plain elements: use PointerPressed
             // (a real routed event, handled-events-too) so a click on the pane
             // frame outside the WebView island still moves the active-pane
             // highlight. Clicks inside the terminal surface arrive through the
             // JS bridge (window.onmousedown) and never raise this event.
-            border.AddHandler(Windows.UI.Xaml.UIElement.PointerPressedEvent,
+            host.Container.AddHandler(Windows.UI.Xaml.UIElement.PointerPressedEvent,
                 new Windows.UI.Xaml.Input.PointerEventHandler((s, e) => Tab?.FocusPane(pane)), true);
-            return border;
+            return host.Container;
         }
 
         private SplitZone EnsureSplitZone(PaneSplitNode split, bool vertical)
@@ -379,36 +388,24 @@ namespace FluentTerminal.App.Views
                 _splitZones.Remove(node);
             }
 
-            foreach (var pane in _paneBorders.Keys.Where(p => !livePanes.Contains(p)).ToList())
+            foreach (var pane in _paneHosts.Keys.Where(p => !livePanes.Contains(p)).ToList())
             {
-                var border = _paneBorders[pane];
+                var container = _paneHosts[pane].Container;
                 if (pane == null || pane.DisposalRequested)
                 {
-                    PaneRoot.Children.Remove(border);
-                    _paneBorders.Remove(pane);
+                    PaneRoot.Children.Remove(container);
+                    _paneHosts.Remove(pane);
                 }
                 else
                 {
-                    border.Visibility = Visibility.Collapsed;
+                    container.Visibility = Visibility.Collapsed;
                 }
             }
         }
 
-        private static void UpdateLeafBorder(TerminalViewModel tab, TerminalViewModel pane, Border border)
+        private static void UpdateFocusFrame(TerminalViewModel tab, TerminalViewModel pane, PaneHost host)
         {
-            // Focus indication: a thin 1px accent frame around the active pane.
-            // Unfocused panes carry no border, so the only lines between panes
-            // are the 1px separators.
-            if (tab.HasSplitPanes && pane.IsPaneFocused)
-            {
-                border.BorderThickness = new Thickness(1);
-                border.BorderBrush = Application.Current.Resources["SystemControlHighlightAccentBrush"] as SolidColorBrush;
-            }
-            else
-            {
-                border.BorderThickness = new Thickness(0);
-                border.BorderBrush = new SolidColorBrush(Windows.UI.Colors.Transparent);
-            }
+            host.FocusFrame.Opacity = tab.HasSplitPanes && pane.IsPaneFocused ? 1 : 0;
         }
 
         private static Brush SeparatorBrush()
