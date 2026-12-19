@@ -6,7 +6,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Windows.Foundation;
+using Windows.Foundation.Metadata;
 using Windows.UI.Core;
+using Windows.UI.ViewManagement;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Media;
@@ -28,6 +30,7 @@ namespace FluentTerminal.App.Views
     {
         private const double SplitterSize = 4;
         private const double SeparatorSize = 1;
+        private const double WindowCornerRadius = 8;
 
         public static readonly DependencyProperty TabProperty =
             DependencyProperty.Register(nameof(Tab), typeof(TerminalViewModel), typeof(TerminalPaneView), new PropertyMetadata(null, OnTabChanged));
@@ -169,17 +172,48 @@ namespace FluentTerminal.App.Views
                 // if the root session died).
                 var only = root.GetAllPanes().FirstOrDefault() ?? root;
                 livePanes.Add(only);
-                PlaceLeaf(EnsurePaneHost(tab, only), new Rect(0, 0, width, height));
+                PlaceLeaf(EnsurePaneHost(tab, only).Container, new Rect(0, 0, width, height));
             }
             else
             {
-                LayoutNode(tab, root.PaneTreeRoot, new Rect(0, 0, width, height), livePanes, liveSplits);
+                LayoutNode(tab, root.PaneTreeRoot, new Rect(0, 0, width, height), livePanes, liveSplits, GetBottomCornerRadius());
             }
 
             PruneStaleVisuals(livePanes, liveSplits);
         }
 
-        private void LayoutNode(TerminalViewModel tab, PaneNode node, Rect rect, HashSet<TerminalViewModel> livePanes, HashSet<PaneSplitNode> liveSplits)
+        private double GetBottomCornerRadius()
+        {
+            // Windows 11 introduced rounded window corners. A bottom tab bar
+            // leaves the pane canvas above the window's bottom edge.
+            if (!ApiInformation.IsApiContractPresent("Windows.Foundation.UniversalApiContract", 14)
+                || ApplicationView.GetForCurrentView().IsFullScreenMode)
+            {
+                return 0;
+            }
+
+            var bounds = Window.Current.Bounds;
+            var bottom = PaneRoot.TransformToVisual(null).TransformPoint(new Point(0, PaneRoot.ActualHeight));
+            if (Math.Abs(bottom.Y - bounds.Height) >= 1)
+            {
+                return 0;
+            }
+
+            // Maximized windows fill the display work area and have square corners.
+            var regions = ApplicationView.GetForCurrentView().GetDisplayRegions();
+            if (regions.Count == 1)
+            {
+                var area = regions[0].WorkAreaSize;
+                var scale = PaneRoot.XamlRoot.RasterizationScale;
+                if (Math.Round(bounds.Width * scale) >= area.Width && Math.Round(bounds.Height * scale) >= area.Height)
+                {
+                    return 0;
+                }
+            }
+            return WindowCornerRadius;
+        }
+
+        private void LayoutNode(TerminalViewModel tab, PaneNode node, Rect rect, HashSet<TerminalViewModel> livePanes, HashSet<PaneSplitNode> liveSplits, double radius)
         {
             if (node is PaneLeafNode leaf)
             {
@@ -189,7 +223,12 @@ namespace FluentTerminal.App.Views
                     return;
                 }
                 livePanes.Add(pane);
-                PlaceLeaf(EnsurePaneHost(tab, pane), rect);
+                var host = EnsurePaneHost(tab, pane);
+                var atBottom = Math.Abs(rect.Bottom - PaneRoot.ActualHeight) < 0.5;
+                host.FocusFrame.CornerRadius = new CornerRadius(0, 0,
+                    atBottom && Math.Abs(rect.Right - PaneRoot.ActualWidth) < 0.5 ? radius : 0,
+                    atBottom && rect.Left == 0 ? radius : 0);
+                PlaceLeaf(host.Container, rect);
                 return;
             }
 
@@ -224,8 +263,8 @@ namespace FluentTerminal.App.Views
             PlaceLeaf(zone.Line, lineRect, zIndex: 99);
             PlaceLeaf(zone.Grip, GripRect(rect, lineRect, vertical), zIndex: 100);
 
-            LayoutNode(tab, split.First, firstRect, livePanes, liveSplits);
-            LayoutNode(tab, split.Second, secondRect, livePanes, liveSplits);
+            LayoutNode(tab, split.First, firstRect, livePanes, liveSplits, radius);
+            LayoutNode(tab, split.Second, secondRect, livePanes, liveSplits, radius);
         }
 
         // Transparent drag area straddling the visible 1 px separator.
@@ -253,11 +292,11 @@ namespace FluentTerminal.App.Views
             element.Visibility = Visibility.Visible;
         }
 
-        private Grid EnsurePaneHost(TerminalViewModel tab, TerminalViewModel pane)
+        private PaneHost EnsurePaneHost(TerminalViewModel tab, TerminalViewModel pane)
         {
             if (_paneHosts.TryGetValue(pane, out var existing))
             {
-                return existing.Container;
+                return existing;
             }
 
             var host = new PaneHost();
@@ -277,7 +316,7 @@ namespace FluentTerminal.App.Views
             // JS bridge (window.onmousedown) and never raise this event.
             host.Container.AddHandler(Windows.UI.Xaml.UIElement.PointerPressedEvent,
                 new Windows.UI.Xaml.Input.PointerEventHandler((s, e) => Tab?.FocusPane(pane)), true);
-            return host.Container;
+            return host;
         }
 
         private SplitZone EnsureSplitZone(PaneSplitNode split, bool vertical)
