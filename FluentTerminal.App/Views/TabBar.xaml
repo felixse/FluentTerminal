@@ -3,7 +3,6 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:behaviors="using:FluentTerminal.App.Behaviors"
-    xmlns:core="using:Microsoft.Xaml.Interactions.Core"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:interactivity="using:Microsoft.Xaml.Interactivity"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -93,7 +92,7 @@
                                 <interactivity:Interaction.Behaviors>
                                     <behaviors:MiddleClickBehavior>
                                         <behaviors:MiddleClickBehavior.Actions>
-                                            <core:InvokeCommandAction Command="{x:Bind CloseCommand}" />
+                                            <interactivity:InvokeCommandAction Command="{x:Bind CloseCommand}" />
                                         </behaviors:MiddleClickBehavior.Actions>
                                     </behaviors:MiddleClickBehavior>
                                 </interactivity:Interaction.Behaviors>

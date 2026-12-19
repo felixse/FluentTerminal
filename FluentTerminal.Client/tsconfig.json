@@ -1,8 +1,10 @@
 {
     "compilerOptions": {
       "outDir": "./dist/",
-      "module": "commonjs",
-      "target": "es5",
+      "module": "esnext",
+      "moduleResolution": "bundler",
+      "strict": false,
+      "target": "es2017",
       "allowJs": true,
       "skipLibCheck": true,
       "types": []

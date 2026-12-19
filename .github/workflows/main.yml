@@ -13,11 +13,11 @@ jobs:
     - name: Build client
       working-directory: ./FluentTerminal.Client
       run: |
-        yarn
-        yarn build
+        npm ci
+        npm run build
 
     - name: Setup MSBuild.exe
       uses: microsoft/setup-msbuild@v1.0.2
     
     - name: MSBuild
-      run: msbuild FluentTerminal.sln -t:build -p:Configuration=Debug -p:Platform=x64 -m -restore
+      run: msbuild FluentTerminal.sln -t:build -p:Configuration=Debug -p:Platform=x64 -m:1 -restore

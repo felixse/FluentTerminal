@@ -1,9 +1,9 @@
-import { Terminal, ITerminalOptions, ILinkMatcherOptions, FontWeight } from 'xterm';
-import { FitAddon } from 'xterm-addon-fit';
-import { SearchAddon } from 'xterm-addon-search';
-import { WebLinksAddon } from 'xterm-addon-web-links';
-import { SerializeAddon } from "xterm-addon-serialize";
-import { Unicode11Addon } from "xterm-addon-unicode11";
+import { Terminal, ITerminalOptions, FontWeight } from '@xterm/xterm';
+import { FitAddon } from '@xterm/addon-fit';
+import { SearchAddon } from '@xterm/addon-search';
+import { WebLinksAddon } from '@xterm/addon-web-links';
+import { SerializeAddon } from "@xterm/addon-serialize";
+import { Unicode11Addon } from "@xterm/addon-unicode11";
 
 interface ExtendedWindow extends Window {
   keyBindings: any[];
@@ -25,6 +25,7 @@ interface ExtendedWindow extends Window {
 declare var window: ExtendedWindow;
 
 let term: Terminal;
+let soundEnabled = false;
 let fitAddon: FitAddon;
 let searchAddon: SearchAddon;
 let serializeAddon: SerializeAddon;
@@ -47,7 +48,7 @@ function DecodeSpecialChars(data: string) {
 
 window.setFontSize = (fontSize: number) => {
   if (fontSize > 0) {
-    term.setOption('fontSize', fontSize);
+    term.options.fontSize = fontSize;
     fitAddon.fit();
   }
 }
@@ -78,21 +79,32 @@ window.createTerminal = (options, theme, keyBindings) => {
     fontWeightBold: convertBoldText(options.fontWeight),
     cursorStyle: options.cursorStyle,
     cursorBlink: options.cursorBlink,
-    bellStyle: options.bellStyle,
+    allowProposedApi: true,
     scrollback: options.scrollBackLimit,
     allowTransparency: true,
     theme: theme,
-    windowsMode: true,
+    windowsPty: { backend: "winpty" },
     wordSeparator: DecodeSpecialChars(options.wordSeparator)
   };
 
   term = new Terminal(terminalOptions);
+  soundEnabled = options.bellStyle === 'sound';
+  let audio: AudioContext;
+  term.onBell(() => {
+    if (!soundEnabled) return;
+    audio ||= new AudioContext();
+    const tone = audio.createOscillator();
+    tone.frequency.value = 800;
+    tone.connect(audio.destination);
+    tone.start();
+    tone.stop(audio.currentTime + 0.1);
+  });
 
-  const linkMatcherOptions: ILinkMatcherOptions = {
-    leaveCallback: () => {
+  const linkMatcherOptions = {
+    leave: () => {
       window.hoveredUri = "";
     },
-    tooltipCallback: (event: MouseEvent, uri: string) => {
+    hover: (event: MouseEvent, uri: string) => {
       window.hoveredUri = uri;
     }
   };
@@ -151,7 +163,7 @@ window.createTerminal = (options, theme, keyBindings) => {
       data = stringToUint8Array(str);
     }
 
-    term.writeUtf8(data);
+    term.write(data);
   });
 
   window.terminalBridge.onpaste = (text => {
@@ -275,21 +287,21 @@ window.createTerminal = (options, theme, keyBindings) => {
 
 window.changeTheme = (theme) => {
   theme = JSON.parse(theme);
-  term.setOption('theme', theme);
+  term.options.theme = theme;
 }
 
 window.changeOptions = (options) => {
   options = JSON.parse(options);
 
-  term.setOption('bellStyle', options.bellStyle);
-  term.setOption('cursorBlink', options.cursorBlink);
-  term.setOption('cursorStyle', options.cursorStyle);
-  term.setOption('fontFamily', options.fontFamily);
-  term.setOption('fontSize', options.fontSize);
-  term.setOption('fontWeight', options.fontWeight);
-  term.setOption('fontWeightBold', convertBoldText(options.fontWeight));
-  term.setOption('scrollback', options.scrollBackLimit);
-  term.setOption('wordSeparator', DecodeSpecialChars(options.wordSeparator));
+  soundEnabled = options.bellStyle === 'sound';
+  term.options.cursorBlink = options.cursorBlink;
+  term.options.cursorStyle = options.cursorStyle;
+  term.options.fontFamily = options.fontFamily;
+  term.options.fontSize = options.fontSize;
+  term.options.fontWeight = options.fontWeight;
+  term.options.fontWeightBold = convertBoldText(options.fontWeight);
+  term.options.scrollback = options.scrollBackLimit;
+  term.options.wordSeparator = DecodeSpecialChars(options.wordSeparator);
   setScrollBarStyle(options.scrollBarStyle);
   setPadding(options.padding);
 }
@@ -325,5 +337,5 @@ document.oncontextmenu = function () {
 };
 
 function convertBoldText(fontWeight: FontWeight) : FontWeight {
-  return parseInt(fontWeight.toString()) > 600 ? '900' : 'bold';
+  return parseInt(fontWeight.toString()) > 600 ? 900 : 'bold';
 }
