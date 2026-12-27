@@ -88,7 +88,19 @@ namespace FluentTerminal.App
             builder.RegisterType<CommandHistoryService>().As<ICommandHistoryService>().SingleInstance();
             builder.RegisterType<DefaultValueProvider>().As<IDefaultValueProvider>().SingleInstance();
             builder.RegisterType<TrayProcessCommunicationService>().As<ITrayProcessCommunicationService>().SingleInstance();
-            builder.RegisterType<DialogService>().As<IDialogService>().SingleInstance();
+            // .NET Native cannot generate Autofac's Func<T> factories at runtime.
+            // Resolve each dialog on demand from the owning scope.
+            builder.Register(context =>
+            {
+                var scope = context.Resolve<ILifetimeScope>();
+                return new DialogService(
+                    () => scope.Resolve<IMessageDialog>(),
+                    () => scope.Resolve<ICreateKeyBindingDialog>(),
+                    () => scope.Resolve<IInputDialog>(),
+                    () => scope.Resolve<ISshConnectionInfoDialog>(),
+                    () => scope.Resolve<ICustomCommandDialog>(),
+                    () => scope.Resolve<IAboutDialog>());
+            }).As<IDialogService>().SingleInstance();
             builder.RegisterType<KeyboardCommandService>().As<IKeyboardCommandService>().InstancePerDependency();
             builder.RegisterType<NotificationService>().As<INotificationService>().InstancePerDependency();
             builder.RegisterType<UpdateService>().As<IUpdateService>().InstancePerDependency();

@@ -541,6 +541,12 @@
     <VisualStudioVersion>14.0</VisualStudioVersion>
   </PropertyGroup>
   <Import Project="$(MSBuildExtensionsPath)\Microsoft\WindowsXaml\v$(VisualStudioVersion)\Microsoft.Windows.UI.Xaml.CSharp.targets" />
+  <!-- UWP 6.2.15 declares a newer version than the signed .NET Native APPX files it ships. -->
+  <ItemGroup>
+    <AppxPackageRegistration Update="@(AppxPackageRegistration)">
+      <Version Condition="'%(Version)' == '2.3.60521.0' and ('%(Filename)' == 'Microsoft.NET.Native.Framework.2.3' or '%(Filename)' == 'Microsoft.NET.Native.Runtime.2.3')">2.3.60518.0</Version>
+    </AppxPackageRegistration>
+  </ItemGroup>
   <PropertyGroup>
     <PostBuildEvent>
     </PostBuildEvent>
