@@ -3,7 +3,6 @@ using FluentAssertions;
 using FluentTerminal.App.Services.Implementation;
 using FluentTerminal.Models.Enums;
 using System;
-using System.Collections.Generic;
 using Xunit;
 
 namespace FluentTerminal.App.Services.Test
@@ -90,21 +89,11 @@ namespace FluentTerminal.App.Services.Test
             handlerCalled.Should().BeTrue();
         }
 
-        [Fact]
-        public void SendCommand_CommandIsNotRegisted_KeyNotFoundExceptionIsThrown()
+        [Theory]
+        [InlineData(nameof(Command.IncreaseFontSize))]
+        [InlineData(nameof(Command.ToggleWindow))]
+        public void SendCommand_CommandIsNotRegistered_ShouldNotThrow(string command)
         {
-            var command = ((Command)new Random().Next(1, Enum.GetValues(typeof(Command)).Length)).ToString();
-            var keyboardCommandService = new KeyboardCommandService();
-
-            Action invoke = () => keyboardCommandService.SendCommand(command);
-
-            invoke.Should().Throw<KeyNotFoundException>();
-        }
-        
-        [Fact]
-        public void SendCommand_CommandIsToggleWindow_ShouldNotThrow()
-        {
-            var command = nameof(Command.ToggleWindow);
             var keyboardCommandService = new KeyboardCommandService();
 
             Action invoke = () => keyboardCommandService.SendCommand(command);

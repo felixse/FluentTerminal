@@ -1,5 +1,4 @@
-﻿using FluentTerminal.Models.Enums;
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace FluentTerminal.App.Services.Implementation
@@ -31,16 +30,7 @@ namespace FluentTerminal.App.Services.Implementation
             if (_commandHandlers.TryGetValue(command, out Action handler))
             {
                 handler.Invoke();
-                return;
             }
-
-            // already registered by SystemTray's ToggleWindowService
-            if (command == nameof(Command.ToggleWindow))
-            {
-                return;
-            }
-
-            throw new KeyNotFoundException($"No handler registered for command: {command}");
         }
 
         public void ClearCommandHandlers()
